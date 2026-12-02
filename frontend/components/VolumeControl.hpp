@@ -11,6 +11,7 @@
 #include <QWidget>
 
 class MuteCheckBox;
+class QAction;
 class QBoxLayout;
 class QLabel;
 class VolumeMeter;
@@ -80,6 +81,9 @@ private:
 	VolumeSlider *slider;
 	QPushButton *muteButton;
 	QPushButton *monitorButton;
+	QPushButton *filtersButton;
+	QPushButton *moreButton;
+	QAction *filtersAction;
 
 	OBSFader obs_fader;
 

@@ -1,0 +1,317 @@
+/*
+ * Studio Plus is a local UI/UX exploration theme for OBS Studio.
+ * It builds on Yami so upstream widget styling and behavior remain available.
+ * Install this file in the user's obs-studio/themes directory, then select
+ * Studio Plus under Settings > Appearance > Theme.
+ */
+
+@OBSThemeMeta {
+    name: 'Studio Plus';
+    id: 'com.obsproject.StudioPlus';
+    extends: 'com.obsproject.Yami';
+    author: 'OBS Studio UX Exploration';
+    dark: 'true';
+}
+
+@OBSThemeVars {
+    /* Cool neutral surfaces with a clear, accessible blue accent. */
+    --blue1: rgb(158,198,255);
+    --blue2: rgb(105,165,255);
+    --blue3: rgb(59,130,246);
+    --blue4: rgb(38,101,208);
+    --blue5: rgb(31,75,146);
+    --blue6: rgb(24,54,101);
+
+    --grey1: rgb(143,158,179);
+    --grey2: rgb(105,123,147);
+    --grey3: rgb(62,78,99);
+    --grey4: rgb(43,57,76);
+    --grey5: rgb(33,46,64);
+    --grey6: rgb(24,35,51);
+    --grey7: rgb(16,25,38);
+    --grey8: rgb(10,16,26);
+
+    --bg_window: var(--grey7);
+    --bg_base: var(--grey6);
+    --bg_preview: var(--grey8);
+
+    --primary: var(--blue3);
+    --primary_light: var(--blue4);
+    --primary_lighter: var(--blue1);
+    --primary_dark: rgb(35,65,105);
+    --primary_darker: rgb(23,43,70);
+
+    --text: rgb(235,242,251);
+    --text_light: rgb(248,250,253);
+    --text_muted: rgb(157,174,196);
+    --text_disabled: rgb(122,139,162);
+    --text_inactive: rgb(202,214,230);
+
+    --border_color: rgb(45,61,81);
+    --border_radius: 6px;
+    --border_radius_small: 4px;
+    --border_radius_large: 9px;
+
+    --input_bg: rgb(14,23,36);
+    --input_bg_hover: rgb(17,28,43);
+    --input_bg_focus: rgb(14,25,41);
+    --input_border: rgb(62,79,102);
+    --input_border_hover: var(--blue2);
+    --input_border_focus: var(--blue3);
+
+    --list_item_bg_selected: rgb(37,72,117);
+    --list_item_bg_hover: rgb(36,52,73);
+
+    --button_bg: rgb(37,52,72);
+    --button_bg_hover: rgb(48,68,93);
+    --button_bg_down: rgb(28,43,62);
+    --button_bg_disabled: rgb(30,42,58);
+    --button_border: rgb(49,66,88);
+    --button_border_hover: rgb(76,101,133);
+    --button_border_focus: var(--blue2);
+
+    --tab_bg: rgb(24,35,51);
+    --tab_bg_hover: rgb(36,52,73);
+    --tab_bg_down: rgb(35,65,105);
+    --tab_bg_disabled: rgb(24,35,51);
+    --tab_border: rgb(45,61,81);
+    --tab_border_hover: rgb(75,99,129);
+    --tab_border_focus: var(--blue2);
+    --tab_border_selected: var(--blue3);
+
+    --scrollbar_handle: rgb(62,78,99);
+    --scrollbar_hover: rgb(91,120,158);
+    --scrollbar_down: rgb(105,165,255);
+    --scrollbar_border: rgb(33,46,64);
+
+    --toolbutton_bg: rgb(30,44,62);
+    --toolbutton_bg_hover: rgb(45,67,94);
+    --toolbutton_bg_down: rgb(35,65,105);
+    --toolbutton_bg_disabled: rgb(24,35,51);
+}
+
+/* Give docks a more legible hierarchy without changing their layout or behavior. */
+QDockWidget::title {
+    background-color: rgb(20,31,46);
+    color: var(--text);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border_color);
+}
+
+QDockWidget::close-button:hover,
+QDockWidget::float-button:hover {
+    background-color: var(--grey4);
+    border-radius: var(--border_radius_small);
+}
+
+/* Separate dock contents subtly so dense panels are easier to scan. */
+QDockWidget > QWidget {
+    border: 1px solid rgb(29,42,59);
+}
+
+/* Make keyboard focus visible and keep selected rows readable. */
+QPushButton:focus,
+QToolButton:focus,
+QComboBox:focus,
+QLineEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus,
+QTabBar::tab:focus {
+    border-color: var(--blue2);
+}
+
+QListWidget::item,
+QTreeView::item,
+SceneTree::item,
+SourceTree::item {
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+QListWidget::item:selected,
+QTreeView::item:selected,
+SceneTree::item:selected,
+SourceTree::item:selected {
+    background-color: var(--list_item_bg_selected);
+    color: var(--text_light);
+}
+
+QListWidget::item:hover,
+QTreeView::item:hover,
+SceneTree::item:hover,
+SourceTree::item:hover {
+    background-color: var(--list_item_bg_hover);
+}
+
+QTabBar::tab {
+    padding: 7px 12px;
+    margin-right: 2px;
+}
+
+QTabBar::tab:selected {
+    color: var(--text_light);
+    border-bottom: 2px solid var(--blue2);
+}
+
+QStatusBar {
+    border-top: 1px solid var(--border_color);
+}
+
+QToolBar#workspaceToolbar {
+    min-height: 48px;
+    spacing: 7px;
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--border_color);
+    background-color: rgb(16,25,38);
+}
+
+QToolBar#workspaceToolbar::separator {
+    width: 1px;
+    margin: 8px 6px;
+    background-color: var(--border_color);
+}
+
+QLabel#workspaceLabel,
+QLabel#sceneCollectionLabel {
+    color: var(--text_muted);
+    padding: 0px 6px;
+}
+
+QLabel#workspaceLabel {
+    font-weight: 700;
+}
+
+QToolButton#sceneCollectionSelector {
+    min-width: 150px;
+    min-height: 34px;
+    padding: 0px 10px;
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_large);
+    background-color: var(--grey6);
+    color: var(--text_light);
+    text-align: left;
+}
+
+QToolButton#sceneCollectionSelector:hover,
+QToolButton#workspaceOverflowButton:hover {
+    border-color: var(--blue2);
+    background-color: var(--grey5);
+}
+
+QToolButton#workspaceOverflowButton {
+    min-width: 38px;
+    min-height: 34px;
+    border: 1px solid transparent;
+    border-radius: var(--border_radius_large);
+    color: var(--text_muted);
+    font-weight: 700;
+}
+
+QLabel#footerReady {
+    color: rgb(64,211,151);
+    font-weight: 650;
+    padding-left: 4px;
+    padding-right: 8px;
+}
+
+QLabel#footerProfile {
+    color: var(--text_muted);
+    padding-left: 10px;
+    padding-right: 6px;
+}
+
+StatusBarWidget #cpuFrame,
+StatusBarWidget #fpsFrame,
+StatusBarWidget #issuesFrame,
+StatusBarWidget #networkFrame,
+StatusBarWidget #streamFrame,
+StatusBarWidget #recordFrame {
+    padding-left: 8px;
+    padding-right: 8px;
+    border-left: 1px solid var(--border_color);
+}
+
+/* Studio workspace mixer channel cards. */
+#hVolumeWidgets {
+    background-color: rgb(16,25,38);
+}
+
+#hVolumeWidgets VolumeControl {
+    background-color: rgb(20,31,46);
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_large);
+    margin: 0px;
+}
+
+#hVolumeWidgets VolumeControl #volMeterFrame {
+    background-color: transparent;
+    border: 0px;
+    border-radius: 0px;
+}
+
+#hVolumeWidgets VolumeControl #volumeMenuButton {
+    min-width: 26px;
+    max-width: 26px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0px;
+    border: 1px solid transparent;
+    border-radius: var(--border_radius_small);
+    background-color: transparent;
+    color: var(--grey1);
+}
+
+#hVolumeWidgets VolumeControl #volumeMenuButton:hover {
+    border-color: var(--border_color);
+    background-color: var(--grey7);
+}
+
+#hVolumeWidgets VolumeControl QPushButton.mixer-action,
+#hVolumeWidgets VolumeControl QPushButton.btn-mute,
+#hVolumeWidgets VolumeControl QPushButton.btn-monitor {
+    min-height: 24px;
+    padding: 2px 7px;
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_small);
+    background-color: var(--grey7);
+    color: var(--text_light);
+}
+
+#hVolumeWidgets VolumeControl QPushButton.mixer-action:hover,
+#hVolumeWidgets VolumeControl QPushButton.btn-mute:hover,
+#hVolumeWidgets VolumeControl QPushButton.btn-monitor:hover {
+    background-color: var(--grey6);
+}
+
+#hVolumeWidgets VolumeControl QPushButton.btn-mute.checked,
+#hVolumeWidgets VolumeControl QPushButton.btn-monitor.checked {
+    background-color: var(--primary_dark);
+    border-color: var(--blue3);
+    color: var(--text_light);
+}
+
+#hVolumeWidgets VolumeControl QSlider::groove:horizontal {
+    background-color: rgb(50,67,89);
+    height: 7px;
+    border-radius: 4px;
+}
+
+#hVolumeWidgets VolumeControl QSlider::handle:horizontal {
+    background-color: var(--blue2);
+    border: 1px solid rgb(230,239,252);
+    width: 9px;
+    margin: -5px 0px;
+    border-radius: 3px;
+}
+
+QProgressBar {
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_small);
+    background-color: var(--grey7);
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    border-radius: var(--border_radius_small);
+    background-color: var(--blue3);
+}

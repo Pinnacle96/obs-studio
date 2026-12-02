@@ -8,12 +8,15 @@
 #include <QStatusBar>
 
 class QTimer;
+class QLabel;
 
 class OBSBasicStatusBar : public QStatusBar {
 	Q_OBJECT
 
 private:
 	StatusBarWidget *statusWidget = nullptr;
+	QLabel *readyStatus = nullptr;
+	QLabel *profileStatus = nullptr;
 
 	OBSWeakOutputAutoRelease streamOutput;
 	std::vector<OBSSignal> streamSigs;
@@ -74,6 +77,8 @@ private:
 	void UpdateRecordTime();
 	void UpdateRecordTimeLabel();
 	void UpdateDroppedFrames();
+	void UpdateReadyStatus();
+	void UpdateProfileStatus();
 
 	static void OBSOutputReconnect(void *data, calldata_t *params);
 	static void OBSOutputReconnectSuccess(void *data, calldata_t *params);

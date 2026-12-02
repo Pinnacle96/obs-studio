@@ -153,6 +153,8 @@ void VolumeName::paintEvent(QPaintEvent *)
 	opt.initFrom(this);
 
 	painter.drawControl(QStyle::CE_PushButtonBevel, opt);
+	if (!menuIndicatorVisible)
+		return;
 
 	QRect contentRect = style()->subElementRect(QStyle::SE_PushButtonContents, &opt, this);
 	int paddingRight = opt.rect.right() - contentRect.right();

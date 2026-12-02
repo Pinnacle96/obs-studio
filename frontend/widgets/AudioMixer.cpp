@@ -25,6 +25,7 @@
 #include <Idian/Utils.hpp>
 
 #include <QAction>
+#include <QBoxLayout>
 #include <QCheckBox>
 #include <QHBoxLayout>
 #include <QMenu>
@@ -97,20 +98,20 @@ AudioMixer::AudioMixer(QWidget *parent) : QFrame(parent)
 	hMixerScrollArea = new QScrollArea(this);
 	hMixerScrollArea->setObjectName("hMixerScrollArea");
 	hMixerScrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-	hMixerScrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-	hMixerScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	hMixerScrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	hMixerScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 	hMixerScrollArea->setWidgetResizable(true);
 	hMixerScrollArea->setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
 
 	hVolumeWidgets = new QWidget(this);
-	hVolumeWidgets->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+	hVolumeWidgets->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 	hVolumeWidgets->setObjectName("hVolumeWidgets");
 
-	hVolumeControlLayout = new QVBoxLayout(hVolumeWidgets);
+	hVolumeControlLayout = new QBoxLayout(QBoxLayout::LeftToRight, hVolumeWidgets);
 	hVolumeWidgets->setLayout(hVolumeControlLayout);
-	hVolumeControlLayout->setContentsMargins(0, 0, 0, 0);
-	hVolumeControlLayout->setSpacing(0);
-	hVolumeControlLayout->setAlignment(Qt::AlignTop);
+		hVolumeControlLayout->setContentsMargins(8, 8, 8, 8);
+	hVolumeControlLayout->setSpacing(8);
+	hVolumeControlLayout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
 	hMixerScrollArea->setWidget(hVolumeWidgets);
 
@@ -706,7 +707,7 @@ void AudioMixer::updateVolumeLayouts()
 			continue;
 		}
 
-		layout->insertWidget(index, volControl);
+		layout->insertWidget(index, volControl, vertical ? 0 : 1);
 		volControl->setVertical(vertical);
 		volControl->updateName();
 		volControl->updateCategoryLabel();

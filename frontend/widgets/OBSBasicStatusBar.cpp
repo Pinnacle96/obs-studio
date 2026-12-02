@@ -3,6 +3,12 @@
 
 #include <widgets/OBSBasic.hpp>
 
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QTimer>
+
+#include <cmath>
+
 #include "moc_OBSBasicStatusBar.cpp"
 
 static constexpr int bitrateUpdateSeconds = 2;
@@ -33,8 +39,37 @@ OBSBasicStatusBar::OBSBasicStatusBar(QWidget *parent)
 	statusWidget->ui->recordIcon->setPixmap(recordingInactivePixmap);
 	statusWidget->ui->recordTime->setDisabled(true);
 	statusWidget->ui->delayFrame->hide();
-	statusWidget->ui->issuesFrame->hide();
 	statusWidget->ui->kbps->hide();
+	statusWidget->ui->networkFrame->hide();
+	statusWidget->ui->streamFrame->hide();
+	statusWidget->ui->recordFrame->hide();
+	statusWidget->ui->droppedFrames->setText(QStringLiteral("0 dropped frames"));
+	readyStatus = new QLabel(QStringLiteral("● Ready"), statusWidget);
+	readyStatus->setObjectName(QStringLiteral("footerReady"));
+	profileStatus = new QLabel(statusWidget);
+	profileStatus->setObjectName(QStringLiteral("footerProfile"));
+	QHBoxLayout *footerLayout = statusWidget->ui->horizontalLayout;
+	for (QWidget *widget : {static_cast<QWidget *>(statusWidget->ui->messageFrame),
+				static_cast<QWidget *>(statusWidget->ui->delayFrame),
+				static_cast<QWidget *>(statusWidget->ui->issuesFrame),
+				static_cast<QWidget *>(statusWidget->ui->networkFrame),
+				static_cast<QWidget *>(statusWidget->ui->streamFrame),
+				static_cast<QWidget *>(statusWidget->ui->recordFrame),
+				static_cast<QWidget *>(statusWidget->ui->cpuFrame),
+				static_cast<QWidget *>(statusWidget->ui->fpsFrame)})
+		footerLayout->removeWidget(widget);
+	footerLayout->insertWidget(0, readyStatus);
+	footerLayout->addWidget(statusWidget->ui->cpuFrame);
+	footerLayout->addWidget(statusWidget->ui->fpsFrame);
+	footerLayout->addWidget(statusWidget->ui->issuesFrame);
+	footerLayout->addWidget(statusWidget->ui->messageFrame, 1);
+	footerLayout->addWidget(statusWidget->ui->delayFrame);
+	footerLayout->addWidget(statusWidget->ui->networkFrame);
+	footerLayout->addWidget(statusWidget->ui->streamFrame);
+	footerLayout->addWidget(statusWidget->ui->recordFrame);
+	footerLayout->addWidget(profileStatus);
+	UpdateReadyStatus();
+	QTimer::singleShot(0, this, [this] { UpdateProfileStatus(); });
 
 	addPermanentWidget(statusWidget, 1);
 	setMinimumHeight(statusWidget->height());
@@ -84,6 +119,10 @@ void OBSBasicStatusBar::Activate()
 		statusWidget->ui->recordIcon->setPixmap(recordingActivePixmap);
 		statusWidget->ui->recordTime->setDisabled(false);
 	}
+	statusWidget->ui->networkFrame->setVisible(bool(streamOutput));
+	statusWidget->ui->streamFrame->setVisible(bool(streamOutput));
+	statusWidget->ui->recordFrame->setVisible(bool(recordOutput));
+	UpdateReadyStatus();
 }
 
 void OBSBasicStatusBar::Deactivate()
@@ -99,7 +138,7 @@ void OBSBasicStatusBar::Deactivate()
 		statusWidget->ui->streamIcon->setPixmap(streamingInactivePixmap);
 		statusWidget->ui->statusIcon->setPixmap(inactivePixmap);
 		statusWidget->ui->delayFrame->hide();
-		statusWidget->ui->issuesFrame->hide();
+		statusWidget->ui->droppedFrames->setText(QStringLiteral("0 dropped frames"));
 		statusWidget->ui->kbps->hide();
 		totalStreamSeconds = 0;
 		congestionArray.clear();
@@ -118,7 +157,7 @@ void OBSBasicStatusBar::Deactivate()
 		delete refreshTimer;
 
 		statusWidget->ui->delayInfo->setText("");
-		statusWidget->ui->droppedFrames->setText(QTStr("DroppedFrames").arg("0", "0.0"));
+		statusWidget->ui->droppedFrames->setText(QStringLiteral("0 dropped frames"));
 		statusWidget->ui->kbps->setText("0 kbps");
 
 		delaySecTotal = 0;
@@ -130,6 +169,35 @@ void OBSBasicStatusBar::Deactivate()
 
 		statusWidget->ui->statusIcon->setPixmap(inactivePixmap);
 	}
+	statusWidget->ui->networkFrame->setVisible(bool(streamOutput));
+	statusWidget->ui->streamFrame->setVisible(bool(streamOutput));
+	statusWidget->ui->recordFrame->setVisible(bool(recordOutput));
+	UpdateReadyStatus();
+}
+
+void OBSBasicStatusBar::UpdateReadyStatus()
+{
+	const bool streaming = bool(streamOutput);
+	const bool recording = bool(recordOutput);
+	const QString state = streaming && recording ? QStringLiteral("Live · Recording")
+				: streaming ? QStringLiteral("Live")
+				: recording ? QStringLiteral("Recording")
+					    : QStringLiteral("Ready");
+	readyStatus->setText(QStringLiteral("● ") + state);
+}
+
+void OBSBasicStatusBar::UpdateProfileStatus()
+{
+	char *profile = obs_frontend_get_current_profile();
+	struct obs_video_info videoInfo = {};
+	obs_get_video_info(&videoInfo);
+	const int fps = videoInfo.fps_den ? int(std::lround(double(videoInfo.fps_num) / videoInfo.fps_den)) : 0;
+	const QString profileName = profile ? QString::fromUtf8(profile) : QStringLiteral("Default");
+	profileStatus->setText(QStringLiteral("Profile: %1 · %2p%3")
+			       .arg(profileName)
+			       .arg(videoInfo.output_height)
+			       .arg(fps));
+	bfree(profile);
 }
 
 void OBSBasicStatusBar::UpdateDelayMsg()
@@ -221,6 +289,7 @@ void OBSBasicStatusBar::UpdateCPUUsage()
 	statusWidget->ui->cpuUsage->setMinimumWidth(statusWidget->ui->cpuUsage->width());
 
 	UpdateCurrentFPS();
+	UpdateProfileStatus();
 }
 
 void OBSBasicStatusBar::UpdateCurrentFPS()
@@ -331,8 +400,9 @@ void OBSBasicStatusBar::UpdateDroppedFrames()
 		return;
 	}
 
-	QString text = QTStr("DroppedFrames");
-	text = text.arg(QString::number(totalDropped), QString::number(percent, 'f', 1));
+	QString text = QStringLiteral("%1 dropped frames (%2%)")
+			.arg(totalDropped)
+			.arg(percent, 0, 'f', 1);
 	statusWidget->ui->droppedFrames->setText(text);
 
 	if (!statusWidget->ui->issuesFrame->isVisible()) {

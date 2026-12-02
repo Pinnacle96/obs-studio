@@ -7,6 +7,7 @@
 #include <dialogs/NameDialog.hpp>
 #include <widgets/OBSBasic.hpp>
 
+#include <QAction>
 #include <QMessageBox>
 #include <QObjectCleanupHandler>
 
@@ -75,6 +76,13 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 	monitorButton = new QPushButton(this);
 	monitorButton->setCheckable(true);
 	idian::Utils::addClass(monitorButton, "btn-monitor");
+	filtersButton = new QPushButton(QTStr("Filters"), this);
+	idian::Utils::addClass(filtersButton, "mixer-action");
+	moreButton = new QPushButton(QStringLiteral("•••"), this);
+	moreButton->setObjectName("volumeMenuButton");
+	moreButton->setToolTip(QTStr("Basic.AudioMixer.Options"));
+	filtersAction = new QAction(this);
+	filtersAction->setProperty("source", QVariant::fromValue<OBSSource>(OBSGetStrongRef(weakSource_)));
 
 	volumeLabel = new QLabel(this);
 	volumeLabel->setIndent(0);
@@ -125,13 +133,16 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 
 	connect(nameButton, &VolumeName::renamed, this, &VolumeControl::setName);
 	connect(nameButton, &VolumeName::clicked, this, [&]() { showVolumeControlMenu(); });
+	connect(moreButton, &QPushButton::clicked, this, [this]() { showVolumeControlMenu(); });
 
 	connect(slider, &VolumeSlider::valueChanged, this, &VolumeControl::sliderChanged);
 	connect(muteButton, &QPushButton::clicked, this, &VolumeControl::handleMuteButton);
 	connect(monitorButton, &QPushButton::clicked, this, &VolumeControl::handleMonitorButton);
+	connect(filtersButton, &QPushButton::clicked, filtersAction, &QAction::trigger);
 
 	OBSBasic *main = OBSBasic::Get();
 	if (main) {
+		connect(filtersAction, &QAction::triggered, main, &OBSBasic::actionOpenSourceFilters);
 		connect(main, &OBSBasic::profileSettingChanged, this,
 			[this](const std::string &category, const std::string &name) {
 				if (category == "Audio" && name == "MeterDecayRate") {
@@ -245,6 +256,11 @@ void VolumeControl::setLayoutVertical(bool vertical)
 	newLayout->setSpacing(0);
 
 	if (vertical) {
+		nameButton->setMenuIndicatorVisible(true);
+		muteButton->setText(QString());
+		monitorButton->setText(QString());
+		muteButton->setMinimumWidth(0);
+		monitorButton->setMinimumWidth(0);
 		setMaximumWidth(110);
 		setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
 
@@ -315,62 +331,76 @@ void VolumeControl::setLayoutVertical(bool vertical)
 
 		volumeMeter->setFocusProxy(slider);
 	} else {
+		nameButton->setMenuIndicatorVisible(false);
+		muteButton->setMinimumWidth(0);
+		monitorButton->setMinimumWidth(0);
+		setMinimumWidth(240);
 		setMaximumWidth(QWIDGETSIZE_MAX);
-		setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
 		QHBoxLayout *textLayout = new QHBoxLayout;
 		QHBoxLayout *controlLayout = new QHBoxLayout;
 		QFrame *meterFrame = new QFrame;
 		QVBoxLayout *meterLayout = new QVBoxLayout;
-		QVBoxLayout *buttonLayout = new QVBoxLayout;
+		QVBoxLayout *cardLayout = new QVBoxLayout;
 
 		volumeMeter->setVertical(false);
-		volumeMeter->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Preferred);
+		volumeMeter->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
 		slider->setOrientation(Qt::Horizontal);
 		slider->setLayoutDirection(Qt::LeftToRight);
-		slider->setDisplayTicks(true);
+		slider->setDisplayTicks(false);
 
 		nameButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 		categoryLabel->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
-		volumeLabel->setAlignment(Qt::AlignRight);
+		volumeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
 		QHBoxLayout *textSubLayout = new QHBoxLayout;
+		QHBoxLayout *faderLayout = new QHBoxLayout;
 		textSubLayout->setContentsMargins(0, 0, 0, 0);
 		textLayout->setContentsMargins(0, 0, 0, 0);
+		faderLayout->setContentsMargins(0, 0, 0, 0);
+		faderLayout->setSpacing(6);
 
 		textLayout->addWidget(nameButton);
 		textLayout->addItem(textSubLayout);
+		textLayout->addWidget(moreButton);
 
-		textSubLayout->addSpacerItem(
-			new QSpacerItem(0, 0, QSizePolicy::MinimumExpanding, QSizePolicy::Preferred));
-		textSubLayout->addWidget(categoryLabel);
 		textSubLayout->addWidget(volumeLabel);
+		textSubLayout->addWidget(categoryLabel);
 
 		meterFrame->setObjectName("volMeterFrame");
 		meterFrame->setLayout(meterLayout);
 
 		meterLayout->setContentsMargins(0, 0, 0, 0);
-		meterLayout->setSpacing(0);
+		meterLayout->setSpacing(2);
 
-		meterLayout->addWidget(slider);
+		auto minDbLabel = new QLabel(QStringLiteral("-60"), meterFrame);
+		auto maxDbLabel = new QLabel(QStringLiteral("0"), meterFrame);
+		idian::Utils::addClass(minDbLabel, "text-tiny");
+		idian::Utils::addClass(maxDbLabel, "text-tiny");
+		faderLayout->addWidget(minDbLabel);
+		faderLayout->addWidget(slider, 1);
+		faderLayout->addWidget(maxDbLabel);
+		meterLayout->addLayout(faderLayout);
 		meterLayout->addWidget(volumeMeter);
 		meterLayout->setStretch(0, 2);
-		meterLayout->setStretch(1, 2);
+		meterLayout->setStretch(1, 1);
 
-		buttonLayout->setContentsMargins(0, 0, 0, 0);
-		buttonLayout->setSpacing(0);
+		controlLayout->setContentsMargins(0, 0, 0, 0);
+		controlLayout->setSpacing(5);
+		controlLayout->addWidget(muteButton);
+		controlLayout->addWidget(monitorButton);
+		controlLayout->addWidget(filtersButton);
+		controlLayout->addStretch(1);
 
-		buttonLayout->addWidget(muteButton);
-		buttonLayout->addWidget(monitorButton);
-
-		controlLayout->addItem(buttonLayout);
-		controlLayout->addWidget(meterFrame);
-
-		newLayout->addItem(textLayout);
-		newLayout->addItem(controlLayout);
-		newLayout->setStretch(0, 3);
-		newLayout->setStretch(1, 6);
+		cardLayout->setContentsMargins(8, 7, 8, 7);
+		cardLayout->setSpacing(6);
+		cardLayout->addItem(textLayout);
+		cardLayout->addWidget(meterFrame);
+		cardLayout->addItem(controlLayout);
+		newLayout->addItem(cardLayout);
+		newLayout->setStretch(0, 1);
 
 		volumeMeter->setFocusProxy(slider);
 	}
@@ -786,17 +816,27 @@ void VolumeControl::processMixerState()
 	monitorButton->setToolTip(monitorTooltip);
 
 	if (showWarningIcon) {
-		muteButton->setIcon(getWarningIcon());
+		muteButton->setIcon(vertical ? getWarningIcon() : QIcon());
 	} else if (showAsMuted) {
-		muteButton->setIcon(getMutedIcon());
+		muteButton->setIcon(vertical ? getMutedIcon() : QIcon());
 	} else {
-		muteButton->setIcon(getUnmutedIcon());
+		muteButton->setIcon(vertical ? getUnmutedIcon() : QIcon());
+	}
+	if (!vertical) {
+		const QString muteLabel = (showAsMuted ? QTStr("Unmute") : QTStr("Mute")).toUpper();
+		muteButton->setText(muteLabel);
+		muteButton->setMinimumWidth(muteButton->fontMetrics().horizontalAdvance(muteLabel) + 26);
 	}
 
 	if (showAsMonitored) {
-		monitorButton->setIcon(getMonitorOnIcon());
+		monitorButton->setIcon(vertical ? getMonitorOnIcon() : QIcon());
 	} else {
-		monitorButton->setIcon(getMonitorOffIcon());
+		monitorButton->setIcon(vertical ? getMonitorOffIcon() : QIcon());
+	}
+	if (!vertical) {
+		const QString monitorLabel = QTStr("Basic.AudioMixer.MonitorLabel").toUpper();
+		monitorButton->setText(monitorLabel);
+		monitorButton->setMinimumWidth(monitorButton->fontMetrics().horizontalAdvance(monitorLabel) + 30);
 	}
 
 	// Qt doesn't support overriding the QPushButton icon using pseudo state selectors like :checked
@@ -882,6 +922,7 @@ void VolumeControl::setVertical(bool vertical_)
 	vertical = vertical_;
 
 	setLayoutVertical(vertical);
+	processMixerState();
 }
 
 void VolumeControl::updateTabOrder()

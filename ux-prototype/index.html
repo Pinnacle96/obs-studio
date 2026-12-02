@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>OBS Studio — Workspace concept</title>
+  <style>
+    :root {
+      --bg: #0c111a; --surface: #121a27; --surface-2: #172232; --surface-3: #1d2a3c;
+      --line: #2a394d; --line-soft: #202d40; --text: #edf3fc; --muted: #93a4bb;
+      --blue: #3b82f6; --blue-2: #2563eb; --green: #28c98b; --red: #f15c68;
+      --amber: #f2b84b; --radius: 12px; --shadow: 0 16px 48px #02060d66;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", Inter, system-ui, sans-serif; min-width: 360px; }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    .app { height: 100vh; min-height: 620px; display: grid; grid-template-rows: 54px 42px minmax(0,1fr) 34px; }
+    .titlebar { display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line-soft); background:#0f1621; }
+    .brandmark { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; color:white; background:linear-gradient(145deg,#60a5fa,#2563eb); font-size:17px; font-weight:900; }
+    .appname { font-weight:750; font-size:14px; letter-spacing:.1px; }
+    .title-sep { color:#53647c; }
+    .project-name { color:#c2cee0; }
+    .save-state { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+    .save-state::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 12px #28c98b88; }
+    .title-actions { display:flex; gap:6px; margin-left:18px; }
+    .icon-btn,.ghost-btn,.square-btn { border:1px solid transparent; background:transparent; color:#a9b9ce; border-radius:8px; display:grid; place-items:center; }
+    .icon-btn { width:32px; height:32px; font-size:16px; }
+    .icon-btn:hover,.ghost-btn:hover,.square-btn:hover { background:var(--surface-3); border-color:var(--line); color:white; }
+    .menu { display:flex; align-items:center; gap:5px; padding:0 14px; border-bottom:1px solid var(--line-soft); background:#101824; color:#aebbd0; font-size:12px; }
+    .menu span { padding:5px 9px; border-radius:6px; }
+    .menu span:first-child { color:#f7f9fd; background:#202c3c; }
+    .shortcut { margin-left:auto; color:#72829a; }
+    .workspace { display:grid; min-height:0; grid-template-rows:48px minmax(0,1fr); }
+    .workspace-bar { display:flex; align-items:center; padding:0 17px; gap:8px; border-bottom:1px solid var(--line-soft); background:#111a27; }
+    .workspace-label { color:#7789a3; font-size:10px; font-weight:800; letter-spacing:1.1px; margin-right:5px; }
+    .mode { border:1px solid transparent; border-radius:8px; padding:7px 13px; color:#aab8cd; background:transparent; font-size:12px; font-weight:650; }
+    .mode.active { background:#1f3c69; color:#dceaff; border-color:#2d5fa7; box-shadow:inset 0 -2px #5595ff; }
+    .mode:hover:not(.active) { background:#1a2636; color:white; }
+    .bar-spacer { flex:1; }
+    .scene-collection { display:flex; align-items:center; gap:8px; margin-right:8px; color:#a5b5c9; font-size:11px; }
+    .scene-collection select { background:#162130; color:#dae4f2; border:1px solid var(--line); border-radius:7px; padding:7px 27px 7px 9px; outline:none; }
+    .workspace-body { display:grid; min-height:0; gap:9px; padding:10px; grid-template-columns:218px minmax(0,1fr) 284px; grid-template-rows:minmax(0,1fr) 225px; }
+    .panel { min-width:0; min-height:0; background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius); overflow:hidden; box-shadow:0 4px 20px #02060d18; }
+    .panel-head { height:40px; display:flex; align-items:center; gap:8px; padding:0 12px; border-bottom:1px solid var(--line-soft); background:#141e2c; }
+    .panel-title { font-size:11px; font-weight:800; letter-spacing:.65px; color:#d8e2f0; }
+    .count { color:#7488a4; font-size:10px; margin-left:2px; }
+    .panel-head .icon-btn { margin-left:auto; width:26px; height:26px; }
+    .left-stack { grid-row:1 / 3; display:grid; grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:9px; min-height:0; }
+    .scene-tools { padding:8px; display:flex; gap:6px; border-bottom:1px solid var(--line-soft); }
+    .search { height:30px; min-width:0; flex:1; border:1px solid var(--line); border-radius:7px; background:#0e1622; color:var(--text); padding:0 9px; outline:none; }
+    .search:focus { border-color:#5595ff; box-shadow:0 0 0 2px #3b82f622; }
+    .square-btn { width:30px; height:30px; border-color:var(--line); background:#182434; font-weight:700; }
+    .scene-list,.source-list { padding:7px; display:grid; align-content:start; gap:3px; }
+    .scene-row,.source-row { height:37px; display:flex; align-items:center; gap:9px; padding:0 9px; border:1px solid transparent; border-radius:8px; color:#bfccdc; }
+    .scene-row.selected,.source-row.selected { background:#1e385f; border-color:#315b91; color:#f3f8ff; }
+    .scene-row:hover,.source-row:hover { background:#1a293c; }
+    .scene-glyph { width:22px; height:22px; display:grid; place-items:center; border-radius:6px; background:#22334a; color:#82b2ff; font-size:12px; }
+    .source-row .eye { margin-left:auto; color:#7f93ad; font-size:12px; }
+    .add-row { border-top:1px solid var(--line-soft); margin-top:5px; padding:8px; display:flex; gap:7px; }
+    .add-row button { height:30px; flex:1; background:#162334; border:1px solid var(--line); border-radius:7px; color:#b9c8db; font-size:11px; }
+    .center-stack { grid-row:1 / 2; display:grid; min-height:0; grid-template-rows:minmax(0,1fr) 45px; gap:9px; }
+    .preview { display:grid; grid-template-rows:40px minmax(0,1fr); }
+    .preview-head { display:flex; align-items:center; padding:0 12px; border-bottom:1px solid var(--line-soft); color:#9cafc6; font-size:11px; }
+    .live-chip { font-size:9px; letter-spacing:.7px; color:#b8c5d6; padding:4px 7px; border:1px solid #3a4c63; border-radius:99px; margin-left:9px; }
+    .live-chip.on { background:#541d2a; color:#ffb7c1; border-color:#933f51; }
+    .preview-tools { display:flex; gap:3px; margin-left:auto; }
+    .canvas-wrap { display:grid; place-items:center; min-height:0; padding:18px; background:radial-gradient(ellipse at center,#182438 0,#111a27 56%,#0d1420 100%); }
+    .canvas { position:relative; width:min(100%, 940px); aspect-ratio:16/9; overflow:hidden; border:1px solid #384c67; border-radius:8px; background:linear-gradient(135deg,#172b49,#35476a 52%,#101b2a); box-shadow:0 18px 44px #03081288; }
+    .canvas::before { content:""; position:absolute; inset:0; opacity:.48; background:radial-gradient(ellipse at 70% 12%,#5680ba 0,transparent 35%),linear-gradient(155deg,transparent 44%,#0c1421 44%,#0c1421 49%,transparent 49%),linear-gradient(25deg,transparent 57%,#16263b 57%,#16263b 62%,transparent 62%); }
+    .canvas::after { content:"PREVIEW"; position:absolute; left:12px; top:11px; padding:4px 7px; border:1px solid #ffffff25; border-radius:5px; background:#09111e99; color:#d8e5f6; font-size:9px; letter-spacing:1px; }
+    .safe-guide { position:absolute; inset:10%; border:1px dashed #d9e9ff44; border-radius:3px; }
+    .lower-third { position:absolute; left:7%; bottom:9%; display:flex; align-items:center; gap:11px; padding:12px 18px 12px 12px; border-radius:8px; border:1px solid #ffffff24; background:#111b2bd9; box-shadow:var(--shadow); }
+    .avatar { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg,#48a3ff,#594ce5); font-weight:800; }
+    .lower-third strong { display:block; font-size:13px; }
+    .lower-third small { color:#a9bdd7; font-size:10px; }
+    .preview-footer { display:flex; align-items:center; justify-content:center; gap:12px; border:1px solid var(--line-soft); border-radius:10px; background:#111a27; }
+    .preview-footer span { color:#a5b5ca; font-size:11px; }
+    .preview-footer strong { color:#e2ebf7; font-weight:650; }
+    .zoom-pill { border:1px solid var(--line); background:#172334; padding:4px 8px; border-radius:6px; color:#b7c6da; }
+    .audio-meter { height:6px; width:68px; border-radius:10px; background:linear-gradient(90deg,var(--green) 0 70%,var(--amber) 70% 87%,#2d3a4b 87%); }
+    .right-stack { grid-column:3; grid-row:1 / 3; display:grid; min-height:0; grid-template-rows:1fr auto auto; gap:9px; }
+    .quick-card { padding:13px; border:1px solid #2b4568; border-radius:var(--radius); background:linear-gradient(145deg,#172943,#121d2c 70%); }
+    .quick-title { display:flex; align-items:center; gap:9px; font-weight:750; font-size:13px; }
+    .quick-title .spark { color:#72aaff; font-size:16px; }
+    .quick-card p { margin:6px 0 12px; color:#9caec4; font-size:11px; }
+    .quick-actions { display:grid; gap:7px; }
+    .action-button { height:38px; display:flex; align-items:center; gap:9px; padding:0 11px; border:1px solid var(--line); border-radius:8px; background:#1a293b; color:#d9e5f3; text-align:left; font-size:11px; font-weight:650; }
+    .action-button:hover { background:#233a56; border-color:#456990; }
+    .action-button .shortcut { margin-left:auto; }
+    .controls { display:grid; gap:7px; padding:9px; }
+    .primary-button { height:40px; border:0; border-radius:8px; display:flex; align-items:center; gap:10px; padding:0 12px; background:#1a2635; color:#d7e1ef; font-weight:700; text-align:left; font-size:12px; }
+    .primary-button:hover { background:#233348; }
+    .primary-button.record { background:#a33142; color:white; }
+    .primary-button.record:hover { background:#c23d50; }
+    .primary-button .kbd { margin-left:auto; color:#a7b6c9; font-size:10px; font-weight:500; }
+    .network-card { padding:12px; }
+    .network-head { display:flex; align-items:center; gap:8px; color:#d6e1ef; font-size:11px; font-weight:750; }
+    .green-dot { width:7px; height:7px; border-radius:50%; background:var(--green); }
+    .network-card p { margin:8px 0 0 15px; color:#98aac0; font-size:10px; }
+    .bottom-dock { grid-column:2; grid-row:2; display:grid; grid-template-columns:minmax(0,1fr) 172px; gap:9px; min-height:0; }
+    .mixer { display:grid; grid-template-rows:40px minmax(0,1fr); }
+    .mixer-channels { display:flex; gap:9px; padding:9px; overflow:hidden; }
+    .channel { flex:1; min-width:132px; border:1px solid var(--line-soft); border-radius:9px; background:#111a27; padding:8px 9px; }
+    .channel-top { display:flex; align-items:center; gap:6px; font-size:10px; color:#d3deed; font-weight:650; }
+    .channel-top button { margin-left:auto; border:0; background:transparent; color:#7f92ab; }
+    .fader { display:flex; align-items:center; gap:8px; margin-top:10px; }
+    .track { position:relative; height:8px; flex:1; border-radius:9px; background:linear-gradient(90deg,#29c981 0 54%,#a9d34a 54% 70%,#e2a844 70% 84%,#354558 84%); }
+    .track::after { content:""; position:absolute; top:-4px; left:60%; width:4px; height:16px; border:1px solid white; border-radius:3px; background:#dde8f5; box-shadow:0 1px 4px #0008; }
+    .db { color:#91a4bb; font-size:9px; }
+    .channel-controls { display:flex; gap:5px; margin-top:9px; }
+    .mini { padding:3px 7px; border:1px solid var(--line); border-radius:5px; background:#192536; color:#a9b9ce; font-size:9px; }
+    .mini.muted { color:#ff9fa8; background:#46212c; border-color:#763744; }
+    .transition { display:grid; grid-template-rows:40px 1fr; }
+    .transition-body { padding:10px; display:grid; align-content:center; gap:9px; }
+    .transition-body select { width:100%; padding:8px; color:#d9e5f3; background:#101a27; border:1px solid var(--line); border-radius:7px; }
+    .transition-body button { border:1px solid #2b5c9e; border-radius:7px; padding:8px; background:#1d3d67; color:#dceaff; font-weight:700; font-size:10px; }
+    .statusbar { display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line-soft); background:#101824; color:#8496ad; font-size:10px; }
+    .statusbar .ok { color:#69dda9; }
+    .statusbar .push { margin-left:auto; }
+    .toast { position:fixed; right:20px; bottom:48px; padding:11px 15px; border:1px solid #355b8a; border-radius:9px; background:#172943; color:#e6f0ff; box-shadow:var(--shadow); opacity:0; transform:translateY(8px); transition:.2s; pointer-events:none; }
+    .toast.show { opacity:1; transform:translateY(0); }
+    .modal-backdrop { position:fixed; inset:0; display:none; place-items:center; background:#060a11b8; backdrop-filter:blur(5px); }
+    .modal-backdrop.show { display:grid; }
+    .modal { width:min(520px,calc(100vw - 40px)); border:1px solid #34465d; border-radius:16px; background:#131e2d; box-shadow:var(--shadow); padding:21px; }
+    .modal-head { display:flex; align-items:center; }
+    .modal-head h2 { margin:0; font-size:18px; }
+    .modal-head button { margin-left:auto; }
+    .modal p { color:#a0b1c7; font-size:12px; }
+    .setup-grid { display:grid; gap:9px; margin-top:16px; }
+    .setup-option { display:flex; gap:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#172435; }
+    .setup-option .option-icon { color:#79adff; font-size:18px; }
+    .setup-option strong { display:block; font-size:12px; }
+    .setup-option small { display:block; color:#99acc4; font-size:10px; margin-top:3px; }
+    @media (max-height:820px) { .workspace-body { grid-template-rows:minmax(0,1fr) 194px; } .right-stack { grid-template-rows:1fr auto auto; } .quick-card { padding:10px; } .quick-card p { margin:4px 0 8px; } .action-button { height:33px; } }
+    @media (max-width:1120px) and (min-width:851px) { .workspace-body { grid-template-columns:188px minmax(0,1fr) 245px; } .bottom-dock { grid-template-columns:minmax(0,1fr) 150px; } .scene-collection { display:none; } }
+    @media (max-width:850px) {
+      body { min-width:0; }
+      .app { height:auto; min-height:100vh; grid-template-rows:54px auto 1fr 34px; }
+      .menu { min-height:42px; overflow-x:auto; white-space:nowrap; }
+      .workspace { grid-template-rows:auto 1fr; }
+      .workspace-bar { min-height:48px; height:auto; flex-wrap:wrap; padding:8px 12px; }
+      .workspace-label { width:100%; }
+      .workspace-body { display:flex; flex-direction:column; padding:8px; gap:8px; }
+      .left-stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:280px; }
+      .center-stack { min-height:420px; }
+      .right-stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto; }
+      .quick-card { grid-column:1 / -1; }
+      .bottom-dock { grid-template-columns:minmax(0,1fr) 150px; min-height:190px; }
+      .statusbar { overflow-x:auto; white-space:nowrap; }
+    }
+    @media (max-width:560px) {
+      .titlebar { padding:0 10px; gap:8px; }
+      .project-name, .title-sep, .save-state, .title-actions button:not(:last-child) { display:none; }
+      .menu { gap:1px; padding:0 6px; }
+      .workspace-body { padding:6px; }
+      .left-stack { grid-template-columns:minmax(0,1fr); grid-template-rows:220px 220px; }
+      .center-stack { min-height:320px; grid-template-rows:minmax(240px,1fr) auto; }
+      .canvas-wrap { padding:8px; }
+      .right-stack { grid-template-columns:minmax(0,1fr); }
+      .quick-card { grid-column:auto; }
+      .bottom-dock { display:flex; flex-direction:column; }
+      .mixer { min-height:180px; }
+      .transition { min-height:120px; }
+      .preview-footer { flex-wrap:wrap; padding:8px; gap:7px; }
+      .statusbar { gap:10px; font-size:9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar">
+      <div class="brandmark">◈</div><div class="appname">OBS Studio</div><span class="title-sep">/</span><div class="project-name">Home stream · Scene Collection</div>
+      <div class="save-state" id="saveState">All changes saved</div>
+      <div class="title-actions"><button class="icon-btn" title="Search">⌕</button><button class="icon-btn" title="Notifications">♧</button><button class="icon-btn" title="Help">?</button></div>
+    </header>
+    <nav class="menu"><span>File</span><span>Edit</span><span>View</span><span>Docks</span><span>Profile</span><span>Scene Collection</span><span>Tools</span><span>Help</span><span class="shortcut">Ctrl + K · Search actions</span></nav>
+    <main class="workspace">
+      <div class="workspace-bar">
+        <span class="workspace-label">WORKSPACE</span>
+        <button class="mode" data-mode="Quick Start">✦ &nbsp;Quick Start</button>
+        <button class="mode" data-mode="Recording">● &nbsp;Recording</button>
+        <button class="mode" data-mode="Streaming">◉ &nbsp;Streaming</button>
+        <button class="mode active" data-mode="Studio">▣ &nbsp;Studio</button>
+        <button class="mode" data-mode="Advanced">⌘ &nbsp;Advanced</button>
+        <div class="bar-spacer"></div>
+        <div class="scene-collection">Scene collection <select aria-label="Scene collection"><option>Home stream</option><option>Podcast setup</option><option>Game capture</option></select></div>
+        <button class="icon-btn" title="Workspace options">•••</button>
+      </div>
+      <div class="workspace-body">
+        <aside class="left-stack">
+          <section class="panel">
+            <div class="panel-head"><span class="panel-title">SCENES</span><span class="count" id="sceneCount">4</span><button class="icon-btn" title="Scene options">•••</button></div>
+            <div class="scene-tools"><input class="search" id="sceneSearch" placeholder="⌕  Find a scene" aria-label="Find a scene"><button class="square-btn" title="Add scene" id="addScene">＋</button></div>
+            <div class="scene-list" id="sceneList">
+              <div class="scene-row selected"><span class="scene-glyph">▣</span><span>Starting soon</span></div>
+              <div class="scene-row"><span class="scene-glyph">◉</span><span>Camera + screen</span></div>
+              <div class="scene-row"><span class="scene-glyph">▤</span><span>Screen share</span></div>
+              <div class="scene-row"><span class="scene-glyph">◌</span><span>Be right back</span></div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><span class="panel-title">SOURCES</span><span class="count">in Starting soon</span><button class="icon-btn" title="Source options">•••</button></div>
+            <div class="scene-tools"><input class="search" id="sourceSearch" placeholder="⌕  Find a source" aria-label="Find a source"></div>
+            <div class="source-list" id="sourceList">
+              <div class="source-row"><span>◉</span><span>Camera</span><span class="eye">◉</span></div>
+              <div class="source-row selected"><span>▣</span><span>Welcome graphic</span><span class="eye">◉</span></div>
+              <div class="source-row"><span>♫</span><span>Background music</span><span class="eye">◉</span></div>
+            </div>
+            <div class="add-row"><button id="addSource">＋ Add source</button><button id="sourceFilters">✧ Filters</button></div>
+          </section>
+        </aside>
+        <section class="center-stack">
+          <section class="panel preview">
+            <div class="preview-head"><span>Canvas preview</span><span class="live-chip" id="previewChip">NOT LIVE</span><div class="preview-tools"><button class="icon-btn" title="Fit preview">⛶</button><button class="icon-btn" title="Guides">⌗</button><button class="icon-btn" title="More preview options">•••</button></div></div>
+            <div class="canvas-wrap"><div class="canvas"><div class="safe-guide"></div><div class="lower-third"><div class="avatar">N</div><div><strong>Stream starting soon</strong><small>Welcome — we’ll begin shortly</small></div></div></div></div>
+          </section>
+          <div class="preview-footer"><span>Canvas <strong>1920 × 1080</strong></span><span>Output <strong>1920 × 1080</strong></span><span>FPS <strong>60</strong></span><button class="zoom-pill">Fit · 58%</button><span>Audio</span><span class="audio-meter"></span><span>-12 dB</span></div>
+        </section>
+        <aside class="right-stack">
+          <section class="quick-card">
+            <div class="quick-title"><span class="spark">✦</span><span id="rightHeading">Ready to go live?</span></div>
+            <p id="rightDescription">A quick readiness check helps avoid surprises on stream.</p>
+            <div class="quick-actions">
+              <button class="action-button" data-action="Check stream setup"><span>◉</span> Check stream setup <span class="shortcut">›</span></button>
+              <button class="action-button" data-action="Check audio levels"><span>♫</span> Check audio levels <span class="shortcut">›</span></button>
+              <button class="action-button" data-action="Review scenes"><span>▣</span> Review scenes <span class="shortcut">›</span></button>
+              <button class="action-button" data-action="Run bandwidth test"><span>⌁</span> Run bandwidth test <span class="shortcut">›</span></button>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><span class="panel-title">CONTROLS</span><button class="icon-btn" title="Control options">•••</button></div>
+            <div class="controls">
+              <button class="primary-button" id="streamButton"><span>◉</span> Start streaming <span class="kbd">Alt + S</span></button>
+              <button class="primary-button record" id="recordButton"><span>●</span> Start recording <span class="kbd">Alt + R</span></button>
+              <button class="primary-button" id="studioButton"><span>▣</span> Enter studio mode</button>
+              <button class="primary-button" id="settingsButton"><span>⚙</span> Settings <span class="kbd">Ctrl + ,</span></button>
+            </div>
+          </section>
+          <section class="panel network-card"><div class="network-head"><span class="green-dot"></span> System status <span class="count">ALL CLEAR</span></div><p>Encoder ready · 0 dropped frames · Mic active</p></section>
+        </aside>
+        <section class="bottom-dock">
+          <section class="panel mixer">
+            <div class="panel-head"><span class="panel-title">AUDIO MIXER</span><span class="count">2 channels</span><button class="icon-btn" title="Mixer options">•••</button></div>
+            <div class="mixer-channels">
+              <div class="channel"><div class="channel-top"><span>🎙</span> Mic / Aux <button>•••</button></div><div class="fader"><span class="db">-60</span><div class="track"></div><span class="db">0</span></div><div class="channel-controls"><button class="mini mute">MUTE</button><button class="mini">MONITOR</button><button class="mini">FILTERS</button></div></div>
+              <div class="channel"><div class="channel-top"><span>♫</span> Desktop Audio <button>•••</button></div><div class="fader"><span class="db">-60</span><div class="track"></div><span class="db">0</span></div><div class="channel-controls"><button class="mini mute">MUTE</button><button class="mini">MONITOR</button><button class="mini">FILTERS</button></div></div>
+            </div>
+          </section>
+          <section class="panel transition"><div class="panel-head"><span class="panel-title">TRANSITIONS</span></div><div class="transition-body"><select><option>Fade · 300 ms</option><option>Cut</option><option>Swipe</option></select><button id="transitionButton">Transition</button></div></section>
+        </section>
+      </div>
+    </main>
+    <footer class="statusbar"><span class="ok">● Ready</span><span>CPU 4.2%</span><span>60.00 / 60 FPS</span><span>0 dropped frames</span><span class="push">Profile: Streaming · 1080p60</span></footer>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="modal-backdrop" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="modal"><div class="modal-head"><h2 id="setupTitle">Quick Start · Readiness check</h2><button class="icon-btn" id="closeModal" aria-label="Close">×</button></div><p id="setupDescription">Concept preview only: these sample checks demonstrate where OBS could explain device readiness and settings trade-offs. They do not inspect real devices or change OBS configuration.</p><div class="setup-grid" id="setupChecks"><div class="setup-option"><span class="option-icon">◉</span><div><strong>Streaming destination</strong><small>Confirm your service and stream key are configured.</small></div></div><div class="setup-option"><span class="option-icon">♫</span><div><strong>Microphone and audio</strong><small>Check input devices and make sure your voice is clear.</small></div></div><div class="setup-option"><span class="option-icon">▣</span><div><strong>Scene and sources</strong><small>Confirm the correct camera, screen, and overlays are visible.</small></div></div></div></div>
+  </div>
+  <script>
+    const toast = document.getElementById('toast');
+    let toastTimer;
+    function notify(message) { toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2300); }
+    document.querySelectorAll('.mode').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.mode').forEach(item => item.classList.toggle('active', item === button));
+      const mode = button.dataset.mode;
+      document.getElementById('rightHeading').textContent = mode === 'Quick Start' ? 'Let’s get set up' : mode === 'Advanced' ? 'Full control workspace' : 'Ready to go live?';
+      document.getElementById('rightDescription').textContent = mode === 'Quick Start' ? 'Check your essentials before your first recording or stream.' : mode === 'Advanced' ? 'All your production controls stay close at hand.' : 'A quick readiness check helps avoid surprises on stream.';
+      document.querySelector('.bottom-dock').hidden = mode === 'Quick Start';
+      document.querySelector('.transition').hidden = !['Streaming', 'Advanced', 'Studio'].includes(mode);
+      document.querySelector('.network-card p').textContent = mode === 'Recording' ? 'Encoder ready · Recording path selected · Mic active' : 'Encoder ready · 0 dropped frames · Mic active';
+      notify(`${mode} workspace selected`);
+    }));
+    document.querySelectorAll('.scene-row').forEach(row => row.addEventListener('click', () => { document.querySelectorAll('.scene-row').forEach(item => item.classList.toggle('selected', item === row)); notify(`Scene selected: ${row.lastElementChild.textContent}`); }));
+    document.querySelectorAll('.source-row').forEach(row => row.addEventListener('click', () => { document.querySelectorAll('.source-row').forEach(item => item.classList.toggle('selected', item === row)); }));
+    function filterRows(inputId, rowSelector) {
+      document.getElementById(inputId).addEventListener('input', event => {
+        const query = event.target.value.trim().toLocaleLowerCase();
+        document.querySelectorAll(rowSelector).forEach(row => { row.hidden = !row.textContent.toLocaleLowerCase().includes(query); });
+      });
+    }
+    filterRows('sceneSearch', '.scene-row');
+    filterRows('sourceSearch', '.source-row');
+    document.querySelectorAll('.source-row .eye').forEach(eye => eye.addEventListener('click', event => { event.stopPropagation(); const hidden = eye.textContent === '◉'; eye.textContent = hidden ? '○' : '◉'; eye.setAttribute('aria-label', hidden ? 'Source hidden' : 'Source visible'); notify(hidden ? 'Source hidden in this concept' : 'Source shown in this concept'); }));
+    document.querySelectorAll('.action-button').forEach(button => button.addEventListener('click', () => {
+      const title = button.dataset.action;
+      document.getElementById('setupTitle').textContent = title === 'Review scenes' ? 'Scene and source review' : title === 'Check audio levels' ? 'Audio readiness' : title === 'Run bandwidth test' ? 'Network readiness' : 'Quick Start · Readiness check';
+      document.getElementById('setupModal').classList.add('show');
+    }));
+    document.querySelectorAll('.mute').forEach(button => button.addEventListener('click', () => { button.classList.toggle('muted'); button.textContent = button.classList.contains('muted') ? 'MUTED' : 'MUTE'; notify(button.classList.contains('muted') ? 'Audio channel muted' : 'Audio channel unmuted'); }));
+    document.getElementById('recordButton').addEventListener('click', event => { const active = event.currentTarget.dataset.active !== 'true'; event.currentTarget.dataset.active = String(active); event.currentTarget.innerHTML = active ? '<span>■</span> Stop recording <span class="kbd">Recording · 00:01</span>' : '<span>●</span> Start recording <span class="kbd">Alt + R</span>'; document.getElementById('previewChip').textContent = active ? 'RECORDING' : 'NOT LIVE'; document.getElementById('previewChip').classList.toggle('on', active); notify(active ? 'Recording started in this concept' : 'Recording stopped in this concept'); });
+    document.getElementById('streamButton').addEventListener('click', event => { const active = event.currentTarget.dataset.active !== 'true'; event.currentTarget.dataset.active = String(active); event.currentTarget.innerHTML = active ? '<span>■</span> Stop streaming <span class="kbd">LIVE · 00:01</span>' : '<span>◉</span> Start streaming <span class="kbd">Alt + S</span>'; document.getElementById('previewChip').textContent = active ? 'LIVE' : 'NOT LIVE'; document.getElementById('previewChip').classList.toggle('on', active); notify(active ? 'Stream started in this concept' : 'Stream stopped in this concept'); });
+    document.getElementById('studioButton').addEventListener('click', event => { const active = event.currentTarget.dataset.active !== 'true'; event.currentTarget.dataset.active = String(active); event.currentTarget.innerHTML = active ? '<span>▣</span> Exit studio mode' : '<span>▣</span> Enter studio mode'; notify(active ? 'Studio mode enabled in this concept' : 'Studio mode disabled in this concept'); });
+    document.getElementById('settingsButton').addEventListener('click', () => notify('Settings stay available from the full OBS interface'));
+    document.getElementById('transitionButton').addEventListener('click', () => notify('Scene transition triggered in this concept'));
+    document.getElementById('addScene').addEventListener('click', () => { const name = `New scene ${document.querySelectorAll('.scene-row').length - 3}`; const row = document.createElement('div'); row.className = 'scene-row'; row.innerHTML = `<span class="scene-glyph">▣</span><span>${name}</span>`; row.addEventListener('click', () => { document.querySelectorAll('.scene-row').forEach(item => item.classList.toggle('selected', item === row)); notify(`Scene selected: ${name}`); }); document.getElementById('sceneList').append(row); document.getElementById('sceneCount').textContent = document.querySelectorAll('.scene-row').length; notify('Scene added'); });
+    document.getElementById('addSource').addEventListener('click', () => notify('Source picker would open here'));
+    document.getElementById('sourceFilters').addEventListener('click', () => notify('Filters for the selected source'));
+    document.getElementById('closeModal').addEventListener('click', () => document.getElementById('setupModal').classList.remove('show'));
+    document.getElementById('setupModal').addEventListener('click', event => { if (event.target.id === 'setupModal') event.currentTarget.classList.remove('show'); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') document.getElementById('setupModal').classList.remove('show'); });
+  </script>
+</body>
+</html>

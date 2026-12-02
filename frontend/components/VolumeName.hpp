@@ -30,6 +30,7 @@ class VolumeName : public QAbstractButton {
 	QPointer<QLabel> label{};
 	int indicatorWidth;
 	QString fullText{};
+	bool menuIndicatorVisible = true;
 
 public:
 	VolumeName(obs_source_t *source, QWidget *parent = nullptr);
@@ -43,6 +44,11 @@ public:
 
 	void updateLabelText(const QString &name);
 	void setText(const QString &text);
+	void setMenuIndicatorVisible(bool visible)
+	{
+		menuIndicatorVisible = visible;
+		update();
+	}
 
 protected:
 	OBSSignal renamedSignal;

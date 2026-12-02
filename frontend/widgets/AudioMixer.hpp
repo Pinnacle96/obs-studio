@@ -92,7 +92,7 @@ private:
 
 	QScrollArea *hMixerScrollArea{nullptr};
 	QWidget *hVolumeWidgets{nullptr};
-	QVBoxLayout *hVolumeControlLayout{nullptr};
+	QBoxLayout *hVolumeControlLayout{nullptr};
 
 	QScrollArea *vMixerScrollArea{nullptr};
 	QWidget *vVolumeWidgets{nullptr};

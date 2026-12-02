@@ -1,6 +1,11 @@
 # Exclude everything
 /*
 
+# Local UI/UX exploration artifacts
+!/UX-EXPLORATION.md
+!/UI-UX-README.md
+!/ux-prototype/
+
 # Except for default project files
 !/.github
 !/build-aux

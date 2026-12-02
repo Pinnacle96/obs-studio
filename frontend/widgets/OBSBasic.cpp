@@ -58,7 +58,13 @@
 #include <qt-wrappers.hpp>
 
 #include <QActionGroup>
+#include <QLabel>
+#include <QPushButton>
 #include <QThread>
+#include <QTimer>
+#include <QToolBar>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <QWidgetAction>
 
 #include <mutex>
@@ -257,6 +263,77 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	statsDock->setVisible(false);
 	statsDock->setFloating(true);
 	statsDock->resize(700, 200);
+
+	/* A compact readiness dock brings the first-run workflow into the actual
+	 * OBS window while keeping all existing docks and controls available. */
+	readinessDock = new OBSDock(this);
+	readinessDock->setObjectName(QStringLiteral("readinessDock"));
+	readinessDock->setWindowTitle(QTStr("Basic.Main.Readiness"));
+	readinessDock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable |
+				   QDockWidget::DockWidgetFloatable);
+	auto readinessPanel = new QWidget(readinessDock);
+	auto readinessLayout = new QVBoxLayout(readinessPanel);
+	readinessLayout->setContentsMargins(16, 14, 16, 14);
+	readinessLayout->setSpacing(10);
+	auto readinessTitle = new QLabel(QTStr("Basic.Main.Readiness.Title"), readinessPanel);
+	readinessTitle->setObjectName(QStringLiteral("readinessTitle"));
+	QFont readinessTitleFont = readinessTitle->font();
+	readinessTitleFont.setBold(true);
+	readinessTitle->setFont(readinessTitleFont);
+	readinessLayout->addWidget(readinessTitle);
+	readinessLayout->addWidget(new QLabel(QTStr("Basic.Main.Readiness.Description"), readinessPanel));
+	auto streamStatus = new QLabel(readinessPanel);
+	streamStatus->setObjectName(QStringLiteral("readinessStreamStatus"));
+	auto recordStatus = new QLabel(readinessPanel);
+	recordStatus->setObjectName(QStringLiteral("readinessRecordStatus"));
+	auto droppedStatus = new QLabel(readinessPanel);
+	droppedStatus->setObjectName(QStringLiteral("readinessDroppedStatus"));
+	readinessLayout->addWidget(streamStatus);
+	readinessLayout->addWidget(recordStatus);
+	readinessLayout->addWidget(droppedStatus);
+	auto settingsButton = new QPushButton(QTStr("Basic.Main.Readiness.StreamSetup"), readinessPanel);
+	settingsButton->setObjectName(QStringLiteral("readinessStreamSetup"));
+	readinessLayout->addWidget(settingsButton);
+	auto audioButton = new QPushButton(QTStr("Basic.Main.Readiness.Audio"), readinessPanel);
+	readinessLayout->addWidget(audioButton);
+	auto scenesButton = new QPushButton(QTStr("Basic.Main.Readiness.Scenes"), readinessPanel);
+	readinessLayout->addWidget(scenesButton);
+	auto statsButton = new QPushButton(QTStr("Basic.Main.Readiness.Stats"), readinessPanel);
+	readinessLayout->addWidget(statsButton);
+	readinessLayout->addStretch(1);
+	readinessDock->setWidget(readinessPanel);
+	addDockWidget(Qt::RightDockWidgetArea, readinessDock);
+	auto updateReadiness = [this, streamStatus, recordStatus, droppedStatus]() {
+		const bool streaming = obs_frontend_streaming_active();
+		const bool recording = obs_frontend_recording_active();
+		streamStatus->setText(QTStr(streaming ? "Basic.Main.Readiness.Streaming" :
+					     (streamingStarting ? "Basic.Main.Readiness.StreamStarting" :
+								 "Basic.Main.Readiness.StreamReady")));
+		recordStatus->setText(QTStr(recording ? "Basic.Main.Readiness.Recording" :
+					     "Basic.Main.Readiness.RecordingIdle"));
+		OBSOutputAutoRelease output = obs_frontend_get_streaming_output();
+		const int dropped = output ? obs_output_get_frames_dropped(output) : 0;
+		droppedStatus->setText(QTStr("Basic.Main.Readiness.DroppedFrames").arg(dropped));
+	};
+	auto readinessTimer = new QTimer(this);
+	readinessTimer->setInterval(1000);
+	connect(readinessTimer, &QTimer::timeout, this, updateReadiness);
+	readinessTimer->start();
+	connect(this, &OBSBasic::StreamingStarted, this, updateReadiness);
+	connect(this, &OBSBasic::StreamingStopped, this, updateReadiness);
+	connect(this, &OBSBasic::RecordingStarted, this, updateReadiness);
+	connect(this, &OBSBasic::RecordingStopped, this, updateReadiness);
+	connect(settingsButton, &QPushButton::clicked, this, &OBSBasic::on_action_Settings_triggered);
+	connect(audioButton, &QPushButton::clicked, this, [this]() {
+		ui->mixerDock->setVisible(true);
+		ui->mixerDock->raise();
+	});
+	connect(scenesButton, &QPushButton::clicked, this, [this]() {
+		ui->scenesDock->setVisible(true);
+		ui->sourcesDock->setVisible(true);
+		ui->scenesDock->raise();
+	});
+	connect(statsButton, &QPushButton::clicked, this, &OBSBasic::on_stats_triggered);
 
 	copyActionsDynamicProperties();
 
@@ -1126,6 +1203,138 @@ void OBSBasic::OBSInit()
 		}
 	}
 
+	/* Add opt-in workspace presets while keeping the user's current dock layout
+	 * available as the Studio workspace. */
+	QMenu *workspaceMenu = ui->viewMenu->addMenu(QTStr("Basic.MainMenu.View.Workspaces"));
+	QActionGroup *workspaceGroup = new QActionGroup(workspaceMenu);
+	workspaceGroup->setExclusive(true);
+	QAction *quickStartAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.QuickStart"));
+	QAction *recordingWorkspaceAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.Recording"));
+	QAction *streamingWorkspaceAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.Streaming"));
+	workspaceMenu->addSeparator();
+	QAction *studioWorkspaceAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.Studio"));
+	QAction *advancedWorkspaceAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.Advanced"));
+	QAction *classicWorkspaceAction = workspaceMenu->addAction(QTStr("Basic.MainMenu.View.Workspaces.Classic"));
+	QToolBar *workspaceToolbar = addToolBar(QTStr("Basic.MainMenu.View.Workspaces"));
+	workspaceToolbar->setObjectName(QStringLiteral("workspaceToolbar"));
+	workspaceToolbar->setMovable(false);
+	workspaceToolbar->setFloatable(false);
+	auto workspaceLabel = new QLabel(QStringLiteral("WORKSPACE"), workspaceToolbar);
+	workspaceLabel->setObjectName(QStringLiteral("workspaceLabel"));
+	workspaceToolbar->addWidget(workspaceLabel);
+	workspaceToolbar->addSeparator();
+	workspaceToolbar->addAction(quickStartAction);
+	workspaceToolbar->addAction(recordingWorkspaceAction);
+	workspaceToolbar->addAction(streamingWorkspaceAction);
+	workspaceToolbar->addSeparator();
+	workspaceToolbar->addAction(studioWorkspaceAction);
+	workspaceToolbar->addAction(advancedWorkspaceAction);
+	auto spacer = new QWidget(workspaceToolbar);
+	spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	auto spacerAction = new QWidgetAction(workspaceToolbar);
+	spacerAction->setDefaultWidget(spacer);
+	workspaceToolbar->addAction(spacerAction);
+	auto collectionLabel = new QLabel(QStringLiteral("Scene collection"), workspaceToolbar);
+	collectionLabel->setObjectName(QStringLiteral("sceneCollectionLabel"));
+	workspaceToolbar->addWidget(collectionLabel);
+	auto collectionButton = new QToolButton(workspaceToolbar);
+	collectionButton->setObjectName(QStringLiteral("sceneCollectionSelector"));
+	collectionButton->setPopupMode(QToolButton::InstantPopup);
+	collectionButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	auto collectionMenu = new QMenu(collectionButton);
+	collectionButton->setMenu(collectionMenu);
+	workspaceToolbar->addWidget(collectionButton);
+	auto refreshCollectionMenu = [collectionMenu, collectionButton] {
+		collectionMenu->clear();
+		char *current = obs_frontend_get_current_scene_collection();
+		collectionButton->setText(current ? QString::fromUtf8(current) : QStringLiteral("Scene Collection"));
+		bfree(current);
+		char **collections = obs_frontend_get_scene_collections();
+		if (!collections)
+			return;
+		for (char **collection = collections; *collection; ++collection) {
+			QAction *action = collectionMenu->addAction(QString::fromUtf8(*collection));
+			action->setCheckable(true);
+			action->setChecked(collectionButton->text() == action->text());
+			QObject::connect(action, &QAction::triggered, collectionButton, [collectionButton, name = action->text()] {
+				const QByteArray utf8Name = name.toUtf8();
+				obs_frontend_set_current_scene_collection(utf8Name.constData());
+				collectionButton->setText(name);
+			});
+		}
+		bfree(collections);
+	};
+	refreshCollectionMenu();
+	connect(collectionMenu, &QMenu::aboutToShow, this, refreshCollectionMenu);
+	auto overflowButton = new QToolButton(workspaceToolbar);
+	overflowButton->setObjectName(QStringLiteral("workspaceOverflowButton"));
+	overflowButton->setText(QStringLiteral("•••"));
+	overflowButton->setPopupMode(QToolButton::InstantPopup);
+	overflowButton->setMenu(workspaceMenu);
+	workspaceToolbar->addWidget(overflowButton);
+	quickStartAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.QuickStart.Tooltip"));
+	recordingWorkspaceAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.Recording.Tooltip"));
+	streamingWorkspaceAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.Streaming.Tooltip"));
+	studioWorkspaceAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.Studio.Tooltip"));
+	advancedWorkspaceAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.Advanced.Tooltip"));
+	classicWorkspaceAction->setToolTip(QTStr("Basic.MainMenu.View.Workspaces.Classic.Tooltip"));
+	for (QAction *action : {quickStartAction, recordingWorkspaceAction, streamingWorkspaceAction,
+				studioWorkspaceAction, advancedWorkspaceAction}) {
+		action->setCheckable(true);
+		workspaceGroup->addAction(action);
+	}
+	studioWorkspaceAction->setChecked(true);
+	const QByteArray userDockLayout = saveState();
+	auto applyWorkspace = [this, userDockLayout, workspaceToolbar](const QString &mode) {
+		if (!restoreState(userDockLayout))
+			return;
+		addToolBar(Qt::TopToolBarArea, workspaceToolbar);
+		workspaceToolbar->setVisible(true);
+		if (mode == QStringLiteral("classic"))
+			return;
+
+		const bool advanced = mode == QStringLiteral("advanced");
+		const bool quickStart = mode == QStringLiteral("quick-start");
+		const bool studio = mode == QStringLiteral("studio");
+		const bool streaming = mode == QStringLiteral("streaming");
+		if (config_get_bool(App()->GetUserConfig(), "BasicWindow", "VerticalVolumeControl"))
+			toggleMixerLayout();
+		ui->scenesDock->setFloating(false);
+		ui->sourcesDock->setFloating(false);
+		ui->mixerDock->setFloating(false);
+		ui->transitionsDock->setFloating(false);
+		addDockWidget(Qt::LeftDockWidgetArea, ui->scenesDock);
+		splitDockWidget(ui->scenesDock, ui->sourcesDock, Qt::Vertical);
+		addDockWidget(Qt::BottomDockWidgetArea, ui->mixerDock);
+		splitDockWidget(ui->mixerDock, ui->transitionsDock, Qt::Horizontal);
+		addDockWidget(Qt::RightDockWidgetArea, readinessDock);
+		splitDockWidget(readinessDock, controlsDock, Qt::Vertical);
+		resizeDocks({ui->scenesDock, ui->sourcesDock}, {height() / 2, height() / 2}, Qt::Vertical);
+		resizeDocks({readinessDock, controlsDock}, {height() * 3 / 5, height() * 2 / 5}, Qt::Vertical);
+		resizeDocks({ui->scenesDock, readinessDock}, {220, 340}, Qt::Horizontal);
+		resizeDocks({ui->mixerDock, ui->transitionsDock}, {width() * 70 / 100, width() * 25 / 100}, Qt::Horizontal);
+		setPreviewScalingWindow();
+		ui->scenesDock->setVisible(true);
+		ui->sourcesDock->setVisible(true);
+		ui->mixerDock->setVisible(!quickStart);
+		controlsDock->setVisible(true);
+		readinessDock->setVisible(true);
+		ui->transitionsDock->setVisible(studio || streaming || advanced);
+		statsDock->setVisible(advanced);
+	};
+	connect(quickStartAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("quick-start")); });
+	connect(recordingWorkspaceAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("recording")); });
+	connect(streamingWorkspaceAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("streaming")); });
+	connect(studioWorkspaceAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("studio")); });
+	connect(advancedWorkspaceAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("advanced")); });
+	connect(classicWorkspaceAction, &QAction::triggered, this,
+		[this, applyWorkspace] { applyWorkspace(QStringLiteral("classic")); });
+
 	bool pre23Defaults = config_get_bool(App()->GetUserConfig(), "General", "Pre23Defaults");
 	if (pre23Defaults) {
 		bool resetDockLock23 = config_get_bool(App()->GetUserConfig(), "General", "ResetDockLock23");
@@ -1239,6 +1448,7 @@ void OBSBasic::OBSInit()
 
 	UpdatePreviewProgramIndicators();
 	OnFirstLoad();
+	QTimer::singleShot(0, studioWorkspaceAction, &QAction::trigger);
 
 	if (!hideWindowOnStart) {
 		activateWindow();
