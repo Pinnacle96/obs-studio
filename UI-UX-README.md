@@ -42,10 +42,10 @@ The configured build tree supports CPack. The NSIS generator requires NSIS 3.x a
 
 ```powershell
 cmake --build build_x64 --config Release --target obs-studio -- /m
-cpack --config build_x64\CPackConfig.cmake -G NSIS -C Release
+cpack --config build_x64\CPackConfig.cmake -G NSIS -C Release -B build_x64\installer
 ```
 
-CPack writes the installer into the current directory, named similar to `obs-studio-33.0.3-windows-x64.exe`. If the machine does not have NSIS installed, install NSIS 3.x and open a new terminal so `makensis.exe` is on `PATH` before running CPack.
+CPack writes the installer to `build_x64\installer\obs-studio-33.0.3-windows-x64.exe` and creates a `.sha256` checksum beside it. If the machine does not have NSIS installed, install NSIS 3.x and open a new terminal so `makensis.exe` is on `PATH` before running CPack.
 
 The installer uses OBS's existing Windows packaging configuration. Review the installer destination and options before installing. Installing over another OBS copy may replace files in that destination; the portable development build can be run independently for testing.
 
